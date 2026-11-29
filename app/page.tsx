@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Image from "next/image";
 import Script from "next/script";
 import {
@@ -36,7 +36,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -236,18 +235,34 @@ function publicationKey(publication: Publication) {
   return publication.doi?.toLowerCase().trim() || publication.title.toLowerCase().trim();
 }
 
-function NavLinks({ items, mobile = false }: { items: readonly (readonly [string, string])[]; mobile?: boolean }) {
+function scrollToSection(anchor: string) {
+  document.getElementById(anchor)?.scrollIntoView({ block: "start" });
+}
+
+function sectionClick(event: MouseEvent<HTMLAnchorElement>, anchor: string, navigate = scrollToSection) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!document.getElementById(anchor)) return;
+  event.preventDefault();
+  navigate(anchor);
+}
+
+function NavLinks({ items, mobile = false, onNavigate }: { items: readonly (readonly [string, string])[]; mobile?: boolean; onNavigate?: (anchor: string) => void }) {
   return (
     <>
       {items.map(([label, anchor]) => {
-        const link = <a key={anchor} href={`#${anchor}`} className={mobile ? "mobile-nav-link" : "nav-link"}>{label}</a>;
-        return mobile ? <SheetClose asChild key={anchor}>{link}</SheetClose> : link;
+        return <a key={anchor} href={`#${anchor}`} className={mobile ? "mobile-nav-link" : "nav-link"} onClick={(event) => sectionClick(event, anchor, onNavigate)}>{label}</a>;
       })}
     </>
   );
 }
 
 export default function Home() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pendingSection = useRef<string | null>(null);
+  const navigateFromMobileMenu = (anchor: string) => {
+    pendingSection.current = anchor;
+    setMobileMenuOpen(false);
+  };
   const [lang, setLang] = useState<Lang>("en");
   const [dark, setDark] = useState(false);
   const [showAllPublications, setShowAllPublications] = useState(false);
@@ -329,7 +344,7 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }} />
 
       <header className="site-header">
-        <a href="#top" className="brand" aria-label={`${profile.name} home`}>
+        <a href="#top" className="brand" aria-label={`${profile.name} home`} onClick={(event) => sectionClick(event, "top")}>
           <span className="brand-mark">MFC</span>
           <span className="brand-name">{profile.name}</span>
         </a>
@@ -341,11 +356,15 @@ export default function Home() {
           <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label="Toggle color theme">
             {dark ? <Sun /> : <Moon />}
           </Button>
-          <Sheet>
+          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild><Button variant="outline" size="icon-sm" className="mobile-menu-button" aria-label={t.menu}><Menu /></Button></SheetTrigger>
-            <SheetContent className="mobile-sheet">
+            <SheetContent className="mobile-sheet" onCloseAutoFocus={() => {
+              const anchor = pendingSection.current;
+              pendingSection.current = null;
+              if (anchor) window.requestAnimationFrame(() => scrollToSection(anchor));
+            }}>
               <SheetHeader><SheetTitle>{profile.name}</SheetTitle><SheetDescription>{t.footer}</SheetDescription></SheetHeader>
-              <nav className="mobile-nav" aria-label="Mobile navigation"><NavLinks items={t.nav} mobile /><SheetClose asChild><a className="mobile-nav-link accent" href="#contact">{t.contact}</a></SheetClose></nav>
+              <nav className="mobile-nav" aria-label="Mobile navigation"><NavLinks items={t.nav} mobile onNavigate={navigateFromMobileMenu} /><a className="mobile-nav-link accent" href="#contact" onClick={(event) => sectionClick(event, "contact", navigateFromMobileMenu)}>{t.contact}</a></nav>
             </SheetContent>
           </Sheet>
         </div>
@@ -359,7 +378,7 @@ export default function Home() {
           <p className="hero-intro">{t.intro}</p>
           <p className="availability">{getText(profile.availability, lang)}</p>
           <div className="hero-actions">
-            <Button asChild size="lg" className="primary-action"><a href="#research">{t.explore}<ChevronRight /></a></Button>
+            <Button asChild size="lg" className="primary-action"><a href="#research" onClick={(event) => sectionClick(event, "research")}>{t.explore}<ChevronRight /></a></Button>
             <Button asChild size="lg" variant="outline" className="secondary-action"><a href={`mailto:${settings.contactEmail}`} onClick={() => track("email_click")}><Mail />{t.contact}</a></Button>
             <Button asChild size="lg" variant="ghost" className="cv-action">
              <a
