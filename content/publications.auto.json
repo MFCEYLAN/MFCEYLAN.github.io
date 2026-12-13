@@ -1,5 +1,34 @@
 [
   {
+    "title": "Explainable and Edge-Deployable Machine Learning for Fine-Grained DoS/DDoS Detection in IoT Networks",
+    "authors": [
+      "Mustafa Furkan Ceylan",
+      "Gökhan Dalkılıç"
+    ],
+    "year": 2026,
+    "venue": "Sensors",
+    "type": "journal",
+    "doi": "10.3390/s26247771",
+    "url": "https://doi.org/10.3390/s26247771",
+    "selected": false,
+    "source": "Crossref"
+  },
+  {
+    "title": "POWER GENERATION FORECASTING BASED ON MACHINE LEARNING MODELS",
+    "authors": [
+      "Bakhrieva Khurshida Askarxodjayevna",
+      "Ayhan İstanbullu",
+      "Mustafa Furkan Ceylan"
+    ],
+    "year": 2026,
+    "venue": "",
+    "type": "conference",
+    "doi": "10.63294/afucon/vol9iss1/733",
+    "url": "https://doi.org/10.63294/afucon/vol9iss1/733",
+    "selected": false,
+    "source": "OpenAlex"
+  },
+  {
     "title": "Retrieval-Augmented Generation for Cybersecurity Analysis: A Focused Narrative Review and Security-Controlled Workflow",
     "authors": [
       "Mustafa Furkan Ceylan"
