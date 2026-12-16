@@ -232,7 +232,7 @@ function getText(value: Localized, lang: Lang) {
 }
 
 function publicationKey(publication: Publication) {
-  return publication.doi?.toLowerCase().trim() || publication.title.toLowerCase().trim();
+  return publication.doi?.toLowerCase().trim() || `${publication.year}:${publication.title.toLowerCase().trim()}`;
 }
 
 function scrollToSection(anchor: string) {
@@ -299,9 +299,9 @@ export default function Home() {
     );
   }, []);
 
-  const visiblePublications = showAllPublications
-    ? publications
-    : publications.filter((item) => item.selected);
+  const featured = publications.filter((item) => item.selected);
+  const showFullList = showAllPublications || !featured.length;
+  const visiblePublications = showFullList ? publications : featured;
 
   const toggleTheme = () => {
     const next = !dark;
@@ -464,18 +464,27 @@ export default function Home() {
       </section>
 
       <section id="publications" className="content-section section-shell">
-        <SectionHeading title={t.publicationsTitle} lead={t.publicationsLead} number="04" />
-        <div className="publication-toolbar"><span>{showAllPublications ? t.allPublications : t.selected}</span><span>{visiblePublications.length.toString().padStart(2, "0")}</span></div>
+        <SectionHeading title={showFullList ? t.allPublications : t.publicationsTitle} lead={t.publicationsLead} number="04" />
+        <div className="publication-toolbar"><span>{showFullList ? t.allPublications : t.selected}</span><span>{visiblePublications.length.toString().padStart(2, "0")}</span></div>
         <div className="publication-list">
           {visiblePublications.map((publication, index) => (
             <article className="publication-item" key={publicationKey(publication)}>
               <div className="publication-index">{String(index + 1).padStart(2, "0")}</div>
               <div className="publication-body"><div className="publication-meta"><span>{publication.year}</span><span>{publication.type.replace("-", " ")}</span></div><h3>{lang === "tr" && publication.titleTr ? publication.titleTr : publication.title}</h3><p className="publication-authors">{publication.authors.join(", ")}</p><p className="publication-venue">{publication.venue}</p></div>
-              <div className="publication-action">{publication.doi ? <a href={`https://doi.org/${publication.doi}`} target="_blank" rel="noreferrer" aria-label={`${t.doi}: ${publication.title}`}><ExternalLink /></a> : <FileText />}</div>
+              <div className="publication-action">
+                {publication.doi || (publication.url && /^https?:\/\//i.test(publication.url)) ? (
+                  <a href={publication.doi ? `https://doi.org/${publication.doi}` : publication.url}
+                     target="_blank" rel="noreferrer" aria-label={publication.title}>
+                    <ExternalLink />
+                  </a>
+                ) : <FileText />}
+              </div>
             </article>
           ))}
         </div>
-        <Button variant="outline" size="lg" className="section-toggle" onClick={() => setShowAllPublications(!showAllPublications)}>{showAllPublications ? t.showSelected : t.showAll}<ChevronRight /></Button>
+        {featured.length > 0 && featured.length < publications.length && (
+          <Button variant="outline" size="lg" className="section-toggle" onClick={() => setShowAllPublications(!showAllPublications)}>{showAllPublications ? t.showSelected : t.showAll}<ChevronRight /></Button>
+        )}
       </section>
 
       <section id="teaching" className="content-section section-shell">

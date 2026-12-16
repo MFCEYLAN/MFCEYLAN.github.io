@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import os
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -175,16 +176,18 @@ def build(lang):
         meta = f'{project["funder"]} · {value(project["role"], lang)} · {value(project["period"], lang)}'
         story.append(KeepTogether([paragraph(title, styles["item_title"]), paragraph(meta, styles["item_meta"]), paragraph(value(project["description"], lang), styles["small"]), Spacer(1, 2.6 * mm)]))
 
-    story.extend(section(labels["publications"], styles))
-    merged = {}
-    for item in auto_publications + manual_publications:
-        merged[publication_key(item)] = item
-    selected = [item for item in merged.values() if item.get("selected")]
-    selected.sort(key=lambda item: (-item.get("year", 0), item.get("title", "")))
-    for index, item in enumerate(selected, 1):
-        title = item.get("titleTr") if lang == "tr" and item.get("titleTr") else item["title"]
-        doi = f' · DOI: {item["doi"]}' if item.get("doi") else ""
-        story.append(KeepTogether([paragraph(f"{index}. {title}", styles["item_title"]), paragraph(", ".join(item.get("authors", [])), styles["small"]), paragraph(f'{item.get("venue", "")} ({item.get("year", "")}){doi}', styles["item_meta"]), Spacer(1, 2.4 * mm)]))
+    cv_file = os.getenv("CV_PUBLICATIONS")
+    if not cv_file:
+        story.extend(section(labels["publications"], styles))
+        merged = {}
+        for item in auto_publications + manual_publications:
+            merged[publication_key(item)] = item
+        selected = [item for item in merged.values() if item.get("selected")]
+        selected.sort(key=lambda item: (-item.get("year", 0), item.get("title", "")))
+        for index, item in enumerate(selected, 1):
+            title = item.get("titleTr") if lang == "tr" and item.get("titleTr") else item["title"]
+            doi = f' · DOI: {item["doi"]}' if item.get("doi") else ""
+            story.append(KeepTogether([paragraph(f"{index}. {title}", styles["item_title"]), paragraph(", ".join(item.get("authors", [])), styles["small"]), paragraph(f'{item.get("venue", "")} ({item.get("year", "")}){doi}', styles["item_meta"]), Spacer(1, 2.4 * mm)]))
 
     story.extend(section(labels["skills"], styles))
     story.append(paragraph(" · ".join(research["skills"]), styles["body"]))
@@ -204,6 +207,27 @@ def build(lang):
 
     story.extend(section(labels["links"], styles))
     story.append(paragraph(" · ".join(f'{item["label"]}: {item["url"]}' for item in profile["links"][:5]), styles["small"]))
+
+    if cv_file:
+        records = json.loads(Path(cv_file).read_text(encoding="utf-8"))
+        heading = "YAYINLAR" if lang == "tr" else "PUBLICATIONS"
+        records.sort(key=lambda item: (-item["year"], item["title"]))
+        for index, item in enumerate(records, 1):
+            title = (item.get("titleTr") or item["title"]) if lang == "tr" else item["title"]
+            authors = ", ".join(item["authors"])
+            venue = item.get("venue", "").strip()
+            link = "https://doi.org/" + item["doi"] if item.get("doi") else item.get("url", "")
+            citation = f'{index}. {authors} ({item["year"]}). {title}'
+            if not citation.endswith((".", "!", "?")):
+                citation += "."
+            if venue:
+                citation += " " + venue.rstrip(".") + "."
+            group = section(heading, styles) if index == 1 else []
+            group.append(paragraph(citation, styles["body"]))
+            if link:
+                group.append(paragraph(link, styles["item_meta"]))
+            group.append(Spacer(1, 2.4 * mm))
+            story.append(KeepTogether(group))
 
     doc.build(story)
     print(filename)
