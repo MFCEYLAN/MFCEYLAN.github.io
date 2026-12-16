@@ -12,11 +12,6 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-
 concurrency:
   group: ${{ inputs.preview && 'pages-preview' || 'pages' }}
   cancel-in-progress: true
@@ -25,9 +20,13 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      artifact_name: ${{ env.PAGES_ARTIFACT }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,13 +68,59 @@ jobs:
       - run: python -m pip install -r requirements-cv.txt
       - run: python scripts/generate_cv.py
       - run: npm run build
-      - uses: actions/configure-pages@v5
+      - name: Upload site for this build attempt
         if: ${{ !inputs.preview }}
-      - uses: actions/upload-pages-artifact@v3
-        if: ${{ !inputs.preview }}
+        id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ env.PAGES_ARTIFACT }}
           path: dist/client
+
+  deploy:
+    needs: build
+    if: ${{ !inputs.preview }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      # Use the original build's outputs even when only deployment is retried.
+      - name: Wait for the uploaded Pages artifact
+        uses: actions/github-script@v8
+        timeout-minutes: 2
+        env:
+          ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        with:
+          script: |
+            const { ARTIFACT_NAME: name, ARTIFACT_ID: id } = process.env
+            if (!name || !id) throw new Error('Missing Pages artifact name or ID')
+            for (let attempt = 1; attempt <= 10; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo, run_id: context.runId, name
+              })
+              if (data.total_count === 1) {
+                const [artifact] = data.artifacts
+                if (artifact.name !== name || String(artifact.id) !== id || artifact.expired) {
+                  throw new Error('Pages artifact does not match this build or has expired')
+                }
+                core.info('Verified Pages artifact: ' + name)
+                return
+              }
+              if (data.total_count !== 0) throw new Error('Ambiguous Pages artifact: ' + name)
+              if (attempt < 10) {
+                core.info('Pages artifact not visible yet; retrying in 5 seconds')
+                await new Promise(resolve => setTimeout(resolve, 5000))
+              }
+            }
+            throw new Error('Pages artifact not visible after 10 checks: ' + name)
       - name: Deploy to GitHub Pages
-        if: ${{ !inputs.preview }}
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
